@@ -76,6 +76,14 @@ export type SimulatorLeadState =
   | undefined;
 
 /**
+ * De onde pode vir uma estimativa. O formulário diz de que ecrã saiu (a
+ * landing page, o tablet da loja, os tablets do LSF Connect), mas o valor
+ * vem do browser: só aceitamos os que conhecemos, para ninguém escrever o
+ * que quiser na coluna "Origem" das leads.
+ */
+const ORIGENS_DO_SIMULADOR = new Set(["/lp#simulador", "/simulador", "/lsfconnect/estimativa"]);
+
+/**
  * Grava a lead do simulador da landing page. Corre antes de a estimativa ser
  * revelada — o preço é a contrapartida pelos dados de contacto, por isso o
  * cliente só vê os cartões depois de esta ação devolver `ok`.
@@ -145,6 +153,7 @@ export async function createSimulatorLead(
   }
 
   const aceitaMarketing = String(formData.get("marketingConsent") ?? "") === "on";
+  const origem = String(formData.get("origem") ?? "");
 
   await prisma.leadSubmission.create({
     data: {
@@ -161,7 +170,7 @@ export async function createSimulatorLead(
         .filter((field) => !["name", "email", "phone"].includes(field.key))
         .map((field) => `${field.label}: ${valores.get(field.key) || "não informado"}`)
         .join("\n"),
-      sourcePage: "/lp#simulador",
+      sourcePage: ORIGENS_DO_SIMULADOR.has(origem) ? origem : "/lp#simulador",
       locale,
     },
   });

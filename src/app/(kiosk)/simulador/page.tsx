@@ -37,6 +37,7 @@ export default async function SimuladorQuiosquePage() {
     <KioskShell locale={locale}>
       <LpSimulator
         kiosk
+        sourcePage="/simulador"
         locale={locale}
         heading={simulator?.heading ?? "Simule a sua estimativa em 1 minuto"}
         subheading={simulator?.subheading}

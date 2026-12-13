@@ -1,0 +1,16 @@
+{
+  "name": "LSF Connect · Estimativa",
+  "short_name": "LSF Connect",
+  "description": "Simulador de estimativa da Ápice360 para os tablets do evento LSF Connect.",
+  "start_url": "/lsfconnect/estimativa",
+  "scope": "/lsfconnect/estimativa",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#05070a",
+  "theme_color": "#05070a",
+  "icons": [
+    { "src": "/icon.png", "sizes": "256x256", "type": "image/png" },
+    { "src": "/apple-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

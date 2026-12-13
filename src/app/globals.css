@@ -411,3 +411,25 @@ nav a,
 
 /* Material Symbols use lowercase ligatures rather than ordinary text. */
 .material-symbols-outlined { text-transform: none !important; }
+
+/* Modo quiosque (tablets da loja e do LSF Connect) — ver useKioskLockdown.
+   `touch-action: pan-x pan-y` deixa deslizar mas não fazer zoom de pinça nem
+   de duplo toque; `overscroll-behavior: none` desliga o "puxar para
+   atualizar" e o deslizar para a página anterior. */
+html.kiosk-locked,
+html.kiosk-locked body {
+  overscroll-behavior: none;
+  touch-action: pan-x pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+html.kiosk-locked :is(input, textarea, select) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+html.kiosk-locked img {
+  -webkit-user-drag: none;
+  pointer-events: none;
+}

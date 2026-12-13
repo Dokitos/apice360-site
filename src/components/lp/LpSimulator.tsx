@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { Icon } from "@/components/ui/Icon";
 import { Reveal } from "@/components/ui/Reveal";
+import { QrCode } from "@/components/ui/QrCode";
 import { createSimulatorLead } from "@/app/(public)/actions/leads";
 import { checkEmail, checkPhone } from "@/lib/validations/contactable";
 import { getDictionary } from "@/lib/dictionary";
@@ -40,6 +41,11 @@ type LpSimulatorProps = {
    * cliente seguinte não encontrar os dados do anterior no ecrã.
    */
   kiosk?: boolean;
+  /**
+   * De que ecrã sai a lead ("/simulador", "/lsfconnect/estimativa"...). O
+   * servidor só aceita origens que conhece; sem isto conta como a landing page.
+   */
+  sourcePage?: string;
 };
 
 /** Tempo parado no resultado antes de o quiosque recomeçar, em milissegundos. */
@@ -77,6 +83,7 @@ export function LpSimulator({
   fields,
   whatsappNumber,
   kiosk = false,
+  sourcePage,
 }: LpSimulatorProps) {
   const dict = getDictionary(locale);
   const t = dict.lp.simulator;
@@ -186,6 +193,7 @@ export function LpSimulator({
     for (const field of fields) data.set(field.key, form[field.key] ?? "");
     data.set("company", company);
     data.set("marketingConsent", marketingConsent ? "on" : "");
+    if (sourcePage) data.set("origem", sourcePage);
 
     // A estimativa é a contrapartida pelos dados: só a mostramos depois de a
     // lead ficar mesmo gravada (e o email/telefone passarem no servidor).
@@ -233,6 +241,20 @@ export function LpSimulator({
       t.waIntro,
       ...fields.map((field) => `${field.label}: ${form[field.key] || "—"}`),
       `${tier.label}: ${fmtEUR(squareMeters * tier.pricePerM2)} ${t.plusVat}`,
+    ].join("\n");
+    return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+  }
+
+  /**
+   * A versão para o código QR do quiosque: só a área e os três valores. Um QR
+   * com nome, email e telefone ficava denso demais para ler num ecrã — e
+   * mostrava os dados de contacto de alguém num tablet público.
+   */
+  function kioskWhatsappHref() {
+    const message = [
+      t.waIntro,
+      `${squareMetersField?.label ?? "m²"}: ${squareMeters}`,
+      ...tiers.map((tier) => `${tier.label}: ${fmtEUR(squareMeters * tier.pricePerM2)} ${t.plusVat}`),
     ].join("\n");
     return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
   }
@@ -380,10 +402,37 @@ export function LpSimulator({
                     plusVat={t.plusVat}
                     recommendedLabel={t.recommended}
                     whatsappLabel={t.whatsapp}
-                    whatsappHref={whatsappHref(tier)}
+                    // No quiosque não há link nenhum: abrir o WhatsApp no
+                    // tablet tirava a pessoa do ecrã (e usava a conta do
+                    // próprio tablet). Ela leva a estimativa pelo QR abaixo.
+                    whatsappHref={kiosk ? null : whatsappHref(tier)}
                   />
                 ))}
               </div>
+
+              {kiosk ? (
+                <div className="mx-auto mt-10 flex max-w-2xl flex-col items-center gap-6 rounded-2xl border border-outline-variant/40 bg-surface-container-low p-6 text-left sm:flex-row">
+                  {whatsappNumber ? (
+                    <QrCode
+                      value={kioskWhatsappHref()}
+                      label={t.kioskQrTitle}
+                      className="w-40 shrink-0 rounded-lg bg-white p-2 sm:w-44"
+                    />
+                  ) : null}
+                  <div>
+                    {whatsappNumber ? (
+                      <>
+                        <p className="font-heading text-lg font-bold">{t.kioskQrTitle}</p>
+                        <p className="mt-2 text-sm leading-relaxed text-on-surface-variant">{t.kioskQrBody}</p>
+                      </>
+                    ) : null}
+                    <p className="mt-3 flex items-start gap-2 text-sm text-on-surface-variant">
+                      <Icon name="verified" className="text-base text-primary" />
+                      {t.kioskSaved}
+                    </p>
+                  </div>
+                </div>
+              ) : null}
 
               <button
                 type="button"
@@ -570,7 +619,8 @@ function TierCard({
   plusVat: string;
   recommendedLabel: string;
   whatsappLabel: string;
-  whatsappHref: string;
+  /** `null` no quiosque: o cartão mostra só o valor, sem link para fora. */
+  whatsappHref: string | null;
 }) {
   return (
     <div
@@ -628,23 +678,25 @@ function TierCard({
         <div className="flex-1" />
       )}
 
-      <a
-        href={whatsappHref}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={cn(
-          // whitespace-nowrap + tracking normal: o rótulo partia-se em duas
-          // linhas dentro do cartão, como já tinha acontecido no botão de
-          // calcular.
-          "mt-8 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-3 text-[11px] font-bold uppercase transition-all hover:scale-105",
-          tier.isHighlighted
-            ? "bg-primary text-on-primary"
-            : "border border-outline-variant text-on-surface hover:border-primary hover:text-primary",
-        )}
-      >
-        {whatsappLabel}
-        <Icon name="bolt" className="text-sm" />
-      </a>
+      {whatsappHref ? (
+        <a
+          href={whatsappHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cn(
+            // whitespace-nowrap + tracking normal: o rótulo partia-se em duas
+            // linhas dentro do cartão, como já tinha acontecido no botão de
+            // calcular.
+            "mt-8 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-3 text-[11px] font-bold uppercase transition-all hover:scale-105",
+            tier.isHighlighted
+              ? "bg-primary text-on-primary"
+              : "border border-outline-variant text-on-surface hover:border-primary hover:text-primary",
+          )}
+        >
+          {whatsappLabel}
+          <Icon name="bolt" className="text-sm" />
+        </a>
+      ) : null}
     </div>
   );
 }

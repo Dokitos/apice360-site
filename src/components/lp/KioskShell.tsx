@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Logo } from "@/components/ui/Logo";
 import { Icon } from "@/components/ui/Icon";
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
+import { useKioskLockdown } from "@/components/kiosk/useKioskLockdown";
 import type { SiteLocale } from "@/lib/locale";
 
 /**
@@ -25,7 +26,11 @@ const JANELA_DOS_TOQUES = 3000;
 export function KioskShell({ locale, children }: { locale: SiteLocale; children: ReactNode }) {
   const router = useRouter();
   const [emEcraInteiro, setEmEcraInteiro] = useState(false);
+  // Quem prepara o tablet carrega uma vez no ecrã inteiro; a partir daí, se
+  // um cliente sair dele, o toque seguinte volta a pô-lo.
+  const [ecraInteiroPedido, setEcraInteiroPedido] = useState(false);
   const toques = useRef<number[]>([]);
+  useKioskLockdown({ keepFullscreen: ecraInteiroPedido });
 
   useEffect(() => {
     function aoMudar() {
@@ -38,8 +43,10 @@ export function KioskShell({ locale, children }: { locale: SiteLocale; children:
   async function alternarEcraInteiro() {
     try {
       if (document.fullscreenElement) {
+        setEcraInteiroPedido(false);
         await document.exitFullscreen();
       } else {
+        setEcraInteiroPedido(true);
         await document.documentElement.requestFullscreen();
       }
     } catch {
@@ -54,6 +61,7 @@ export function KioskShell({ locale, children }: { locale: SiteLocale; children:
     toques.current = [...toques.current.filter((t) => agora - t < JANELA_DOS_TOQUES), agora];
     if (toques.current.length >= TOQUES_PARA_SAIR) {
       toques.current = [];
+      setEcraInteiroPedido(false);
       if (document.fullscreenElement) void document.exitFullscreen();
       router.push("/");
     }
