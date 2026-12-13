@@ -1,32 +1,30 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Logo } from "@/components/ui/Logo";
 import { Icon } from "@/components/ui/Icon";
-import { FASES_DA_OBRA, rotuloDaFase, type Obra } from "@/lib/lsf-connect";
+import { imageDisplayStyle, parseImageDisplay } from "@/lib/image-display";
+import type { Obra, TextosLsfConnect } from "@/lib/lsf-connect";
 import { useKioskLockdown } from "@/components/kiosk/useKioskLockdown";
 import { MediaDaObra, SeloDaObra } from "./ObraMedia";
-import { ObraDetalhe, formatarMes } from "./ObraDetalhe";
+import { ObraDetalhe } from "./ObraDetalhe";
 import { LsfStructure } from "./LsfStructure";
-
-/** Quanto tempo cada obra fica em destaque no modo evento. */
-const ROTACAO_MS = 14_000;
-
-const horaDeLisboa = new Intl.DateTimeFormat("pt-PT", {
-  timeZone: "Europe/Lisbon",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-});
+import { TextoRealcado } from "./TextoRealcado";
+import { useLsfConnect } from "./contexto";
 
 type PortalProps = {
   obras: Obra[];
-  whatsappUrl: string | null;
+  textos: TextosLsfConnect;
+  /** Segundos de cada obra em destaque no modo evento. */
+  rotacaoSegundos: number;
   obraInicial?: string | null;
   modoEventoInicial?: boolean;
 };
 
-export function Portal({ obras, whatsappUrl, obraInicial = null, modoEventoInicial = false }: PortalProps) {
+export function Portal({ obras, textos, rotacaoSegundos, obraInicial = null, modoEventoInicial = false }: PortalProps) {
+  const { t } = useLsfConnect();
+  const rotacaoMs = Math.max(5, rotacaoSegundos) * 1000;
+
   // Em execução primeiro: é o que está a acontecer agora.
   const ordenadas = useMemo(
     () => [...obras].sort((a, b) => Number(a.estado === "CONCLUIDA") - Number(b.estado === "CONCLUIDA")),
@@ -34,27 +32,28 @@ export function Portal({ obras, whatsappUrl, obraInicial = null, modoEventoInici
   );
   const emExecucao = ordenadas.filter((o) => o.estado === "EM_EXECUCAO");
   const concluidas = ordenadas.filter((o) => o.estado === "CONCLUIDA");
-  const camarasAoVivo = obras.filter((o) => o.camara.estado === "AO_VIVO").length;
+  const camarasAoVivo = obras.reduce((total, o) => total + o.camaras.length, 0);
 
   const [aberta, setAberta] = useState<string | null>(
     obraInicial && obras.some((o) => o.slug === obraInicial) ? obraInicial : null,
   );
-  const [rotacao, setRotacao] = useState<number | null>(modoEventoInicial ? 0 : null);
+  const [rotacao, setRotacao] = useState<number | null>(modoEventoInicial && ordenadas.length > 0 ? 0 : null);
 
   // Modo evento: as obras passam sozinhas em destaque, uma a uma.
   useEffect(() => {
-    if (rotacao === null) return;
-    const id = setTimeout(() => setRotacao((i) => (i === null ? null : (i + 1) % ordenadas.length)), ROTACAO_MS);
+    if (rotacao === null || ordenadas.length === 0) return;
+    const id = setTimeout(() => setRotacao((i) => (i === null ? null : (i + 1) % ordenadas.length)), rotacaoMs);
     return () => clearTimeout(id);
-  }, [rotacao, ordenadas.length]);
+  }, [rotacao, ordenadas.length, rotacaoMs]);
 
   const iniciarModoEvento = useCallback(() => {
+    if (ordenadas.length === 0) return;
     setAberta(null);
     setRotacao(0);
     if (!document.fullscreenElement && document.fullscreenEnabled) {
       void document.documentElement.requestFullscreen().catch(() => {});
     }
-  }, []);
+  }, [ordenadas.length]);
 
   const fechar = useCallback(() => {
     setAberta(null);
@@ -62,6 +61,8 @@ export function Portal({ obras, whatsappUrl, obraInicial = null, modoEventoInici
   }, []);
 
   const obraEmDestaque = rotacao !== null ? ordenadas[rotacao] : ordenadas.find((o) => o.slug === aberta);
+  const imagem = textos.hero.imagem ? parseImageDisplay(textos.hero.imagem) : null;
+  const { hero, numeros, cta, rodape } = textos;
 
   return (
     <div className="lsfc relative min-h-svh">
@@ -78,23 +79,25 @@ export function Portal({ obras, whatsappUrl, obraInicial = null, modoEventoInici
           </div>
           <div className="flex items-center gap-2 md:gap-3">
             <Relogio />
-            <button
-              type="button"
-              onClick={iniciarModoEvento}
-              className="hidden items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-xs font-bold tracking-wider text-white/85 transition-colors hover:border-[#ff6a13] hover:text-white md:flex"
-            >
-              <Icon name="slideshow" className="text-base" />
-              Modo evento
-            </button>
-            {whatsappUrl ? (
+            {ordenadas.length > 0 ? (
+              <button
+                type="button"
+                onClick={iniciarModoEvento}
+                className="hidden items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-xs font-bold tracking-wider text-white/85 transition-colors hover:border-[#ff6a13] hover:text-white md:flex"
+              >
+                <Icon name="slideshow" className="text-base" />
+                {t.eventMode}
+              </button>
+            ) : null}
+            {cta.url ? (
               <a
-                href={whatsappUrl}
+                href={cta.url}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-2 rounded-full bg-[#ff6a13] px-4 py-2 text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#ef5800]"
               >
                 <Icon name="chat" className="text-base" />
-                <span className="hidden sm:inline">Falar connosco</span>
+                <span className="hidden sm:inline">{t.talkToUs}</span>
               </a>
             ) : null}
           </div>
@@ -104,75 +107,110 @@ export function Portal({ obras, whatsappUrl, obraInicial = null, modoEventoInici
       <main className="mx-auto max-w-[1600px] px-5 md:px-10">
         <section className="lsfc-fade-in relative pb-10 pt-14 md:pb-14 md:pt-20">
           <div className="pointer-events-none absolute -left-40 -top-20 h-96 w-96 rounded-full bg-[#ff6a13]/15 blur-[120px]" />
-          <div className="pointer-events-none absolute right-0 top-16 hidden w-[42%] max-w-[620px] opacity-60 lg:block">
-            <LsfStructure progresso={1} />
-          </div>
-          <p className="flex items-center gap-2.5 text-xs font-bold uppercase tracking-[0.28em] text-white/70">
-            <span className="lsfc-live-dot" />
-            Ao vivo agora
-          </p>
-          <h1 className="mt-5 max-w-4xl font-heading text-4xl font-extrabold leading-[1.05] tracking-tight md:text-6xl">
-            As nossas obras em Light Steel Framing, <span className="text-[#ff6a13]">em tempo real.</span>
-          </h1>
-          <p className="mt-5 max-w-2xl text-base leading-relaxed text-white/65 md:text-lg">
-            Acompanhe as moradias que a Ápice360 está a construir: em direto quando a câmara da obra está ligada, e
-            através das fotografias de cada fase quando não está.
-          </p>
+          {imagem ? (
+            <div className="pointer-events-none absolute bottom-6 right-0 top-10 hidden w-[46%] max-w-[720px] lg:block">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={imagem.src}
+                alt=""
+                className="h-full w-full [mask-composite:intersect] [mask-image:linear-gradient(to_right,transparent,black_30%),linear-gradient(to_top,transparent,black_18%)]"
+                style={imageDisplayStyle(imagem)}
+              />
+            </div>
+          ) : (
+            <div className="pointer-events-none absolute right-0 top-16 hidden w-[42%] max-w-[620px] opacity-60 lg:block">
+              <LsfStructure progresso={1} />
+            </div>
+          )}
+          <div className="relative lg:max-w-[54%]">
+            {hero.eyebrow ? (
+              <p className="flex items-center gap-2.5 text-xs font-bold uppercase tracking-[0.28em] text-white/70">
+                <span className="lsfc-live-dot" />
+                {hero.eyebrow}
+              </p>
+            ) : null}
+            <h1 className="mt-5 max-w-4xl font-heading text-4xl font-extrabold leading-[1.05] tracking-tight md:text-6xl">
+              <TextoRealcado texto={hero.titulo} />
+            </h1>
+            {hero.texto ? (
+              <p className="mt-5 max-w-2xl text-base leading-relaxed text-white/65 md:text-lg">{hero.texto}</p>
+            ) : null}
 
-          <dl className="mt-10 grid max-w-3xl grid-cols-3 gap-3 md:gap-5">
-            <Numero valor={emExecucao.length} rotulo="Obras em execução" />
-            <Numero valor={camarasAoVivo} rotulo="Câmaras ao vivo" destaque />
-            <Numero valor={concluidas.length} rotulo="Obras entregues" />
-          </dl>
+            {imagem ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={imagem.src}
+                alt=""
+                className="mt-8 aspect-video w-full rounded-2xl border border-white/10 lg:hidden"
+                style={imageDisplayStyle(imagem)}
+              />
+            ) : null}
+
+            {numeros.visivel ? (
+              <dl className="mt-10 grid max-w-3xl grid-cols-3 gap-3 md:gap-5">
+                <Numero valor={emExecucao.length} rotulo={numeros.emExecucao} />
+                <Numero valor={camarasAoVivo} rotulo={numeros.aoVivo} destaque={camarasAoVivo > 0} />
+                <Numero valor={concluidas.length} rotulo={numeros.entregues} />
+              </dl>
+            ) : null}
+          </div>
         </section>
 
-        <Seccao titulo="Em execução" subtitulo="Fase atual e avanço de cada obra.">
-          <div className="grid gap-6 lg:grid-cols-2">
-            {emExecucao.map((obra, i) => (
-              <CartaoDaObra key={obra.slug} obra={obra} atraso={i * 1400} onAbrir={() => setAberta(obra.slug)} grande />
-            ))}
-          </div>
-        </Seccao>
+        {ordenadas.length === 0 ? (
+          <p className="border-t border-white/10 py-16 text-center text-white/50">{t.noWorks}</p>
+        ) : null}
 
-        <Seccao titulo="Obras entregues" subtitulo="Casas em LSF onde já se vive.">
-          <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
-            {concluidas.map((obra, i) => (
-              <CartaoDaObra key={obra.slug} obra={obra} atraso={i * 1100 + 600} onAbrir={() => setAberta(obra.slug)} />
-            ))}
-          </div>
-        </Seccao>
+        {textos.emExecucao.visivel && emExecucao.length > 0 ? (
+          <Seccao titulo={textos.emExecucao.titulo} subtitulo={textos.emExecucao.subtitulo}>
+            <div className="grid gap-6 lg:grid-cols-2">
+              {emExecucao.map((obra, i) => (
+                <CartaoDaObra key={obra.id} obra={obra} atraso={i * 1400} onAbrir={() => setAberta(obra.slug)} grande />
+              ))}
+            </div>
+          </Seccao>
+        ) : null}
 
-        <section className="relative my-16 overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[#1a0f08] via-[#0c1015] to-[#0c1015] p-8 md:my-24 md:p-14">
-          <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-[#ff6a13]/25 blur-[110px]" />
-          <p className="text-xs font-bold uppercase tracking-[0.28em] text-[#ff6a13]">A próxima obra</p>
-          <h2 className="mt-3 max-w-2xl font-heading text-3xl font-extrabold tracking-tight md:text-5xl">
-            Pode ser a sua.
-          </h2>
-          <p className="mt-4 max-w-xl text-white/65">
-            Faça já a sua estimativa num dos tablets do evento, ou fale connosco e marcamos uma visita a uma obra em
-            curso.
-          </p>
-          {whatsappUrl ? (
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-8 inline-flex items-center gap-2 rounded-full bg-[#ff6a13] px-6 py-3.5 text-sm font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#ef5800]"
-            >
-              Falar no WhatsApp
-              <Icon name="arrow_forward" className="text-base" />
-            </a>
-          ) : null}
-        </section>
+        {textos.entregues.visivel && concluidas.length > 0 ? (
+          <Seccao titulo={textos.entregues.titulo} subtitulo={textos.entregues.subtitulo}>
+            <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
+              {concluidas.map((obra, i) => (
+                <CartaoDaObra key={obra.id} obra={obra} atraso={i * 1100 + 600} onAbrir={() => setAberta(obra.slug)} />
+              ))}
+            </div>
+          </Seccao>
+        ) : null}
+
+        {cta.visivel ? (
+          <section className="relative my-16 overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[#1a0f08] via-[#0c1015] to-[#0c1015] p-8 md:my-24 md:p-14">
+            <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-[#ff6a13]/25 blur-[110px]" />
+            {cta.eyebrow ? (
+              <p className="text-xs font-bold uppercase tracking-[0.28em] text-[#ff6a13]">{cta.eyebrow}</p>
+            ) : null}
+            <h2 className="mt-3 max-w-2xl font-heading text-3xl font-extrabold tracking-tight md:text-5xl">
+              <TextoRealcado texto={cta.titulo} />
+            </h2>
+            {cta.texto ? <p className="mt-4 max-w-xl text-white/65">{cta.texto}</p> : null}
+            {cta.url ? (
+              <a
+                href={cta.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-8 inline-flex items-center gap-2 rounded-full bg-[#ff6a13] px-6 py-3.5 text-sm font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#ef5800]"
+              >
+                {cta.botao}
+                <Icon name="arrow_forward" className="text-base" />
+              </a>
+            ) : null}
+          </section>
+        ) : (
+          <div className="h-16" />
+        )}
       </main>
 
       <footer className="border-t border-white/10">
         <div className="mx-auto flex max-w-[1600px] flex-col gap-2 px-5 py-8 text-xs text-white/40 md:flex-row md:items-center md:justify-between md:px-10">
-          <p>© Ápice360 · Construção em LSF — LSF Connect</p>
-          <p>
-            Localizações aproximadas: nunca mostramos a morada de uma obra. Protótipo com obras, fotografias e sinal de
-            câmara de demonstração.
-          </p>
+          <p>{rodape.titulo}</p>
+          {rodape.texto ? <p>{rodape.texto}</p> : null}
         </div>
       </footer>
 
@@ -180,9 +218,7 @@ export function Portal({ obras, whatsappUrl, obraInicial = null, modoEventoInici
         <ObraDetalhe
           obra={obraEmDestaque}
           onFechar={fechar}
-          rotacao={
-            rotacao !== null ? { duracaoMs: ROTACAO_MS, posicao: rotacao, total: ordenadas.length } : null
-          }
+          rotacao={rotacao !== null ? { duracaoMs: rotacaoMs, posicao: rotacao, total: ordenadas.length } : null}
         />
       ) : null}
     </div>
@@ -196,7 +232,12 @@ function BloqueioDoEcra() {
 }
 
 function Relogio() {
+  const { t } = useLsfConnect();
   const [agora, setAgora] = useState<Date | null>(null);
+  const formato = useMemo(
+    () => new Intl.DateTimeFormat(t.intlLocale, { timeZone: "Europe/Lisbon", hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+    [t.intlLocale],
+  );
   useEffect(() => {
     const id = setInterval(() => setAgora(new Date()), 1000);
     return () => clearInterval(id);
@@ -204,7 +245,7 @@ function Relogio() {
   return (
     <span className="hidden items-center gap-2 font-mono text-xs tabular-nums text-white/60 lg:flex">
       <Icon name="schedule" className="text-base" />
-      {agora ? horaDeLisboa.format(agora) : "--:--:--"} · Lisboa
+      {agora ? formato.format(agora) : "--:--:--"} · {t.lisbon}
     </span>
   );
 }
@@ -221,20 +262,21 @@ function Numero({ valor, rotulo, destaque = false }: { valor: number; rotulo: st
   );
 }
 
-function Seccao({ titulo, subtitulo, children }: { titulo: string; subtitulo: string; children: React.ReactNode }) {
+function Seccao({ titulo, subtitulo, children }: { titulo: string; subtitulo: string; children: ReactNode }) {
   return (
     <section className="py-8 md:py-10">
-      <div className="mb-6 flex items-end justify-between gap-4 border-b border-white/10 pb-4">
-        <div>
-          <h2 className="font-heading text-2xl font-extrabold tracking-tight md:text-3xl">{titulo}</h2>
-          <p className="mt-1 text-sm text-white/55">{subtitulo}</p>
-        </div>
+      <div className="mb-6 border-b border-white/10 pb-4">
+        <h2 className="font-heading text-2xl font-extrabold tracking-tight md:text-3xl">
+          <TextoRealcado texto={titulo} />
+        </h2>
+        {subtitulo ? <p className="mt-1 text-sm text-white/55">{subtitulo}</p> : null}
       </div>
       {children}
     </section>
   );
 }
 
+/** O resumo de uma obra: imagem (ou câmara), nome, localidade e estado. Toque abre a ficha. */
 function CartaoDaObra({
   obra,
   atraso,
@@ -246,38 +288,38 @@ function CartaoDaObra({
   onAbrir: () => void;
   grande?: boolean;
 }) {
+  const { t, fases, formatarMes } = useLsfConnect();
   const concluida = obra.estado === "CONCLUIDA";
   return (
     <article className="lsfc-card group relative overflow-hidden rounded-2xl border border-white/10 bg-[#0c1015]">
       <div className={grande ? "relative aspect-video" : "relative aspect-[4/3]"}>
         <MediaDaObra obra={obra} atraso={atraso} />
-        <SeloDaObra obra={obra} />
+        <SeloDaObra obra={obra} aMostrarCamara={obra.camaras.length > 0} />
       </div>
 
       <div className="p-5">
         <div className="flex items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <h3 className={grande ? "font-heading text-xl font-bold" : "font-heading text-lg font-bold"}>{obra.nome}</h3>
-            <p className="mt-0.5 flex items-center gap-1 text-sm text-white/55">
-              <Icon name="location_on" className="text-[15px] text-[#ff6a13]" />
-              {obra.localidade} · {obra.tipologia} · {obra.areaM2} m²
-            </p>
+            {obra.localidade || obra.areaM2 ? (
+              <p className="mt-0.5 flex items-center gap-1 text-sm text-white/55">
+                <Icon name="location_on" className="text-[15px] text-[#ff6a13]" />
+                {[obra.localidade, obra.areaM2 ? `${obra.areaM2} m²` : null].filter(Boolean).join(" · ")}
+              </p>
+            ) : null}
           </div>
-          <Icon
-            name="open_in_full"
-            className="text-lg text-white/30 transition-colors group-hover:text-[#ff6a13]"
-          />
+          <Icon name="open_in_full" className="shrink-0 text-lg text-white/30 transition-colors group-hover:text-[#ff6a13]" />
         </div>
 
         {concluida ? (
-          <p className="mt-4 text-sm text-white/60">
-            Entregue em {formatarMes(obra.entrega)}
-          </p>
+          obra.entrega ? (
+            <p className="mt-4 text-sm text-white/60">{t.deliveredIn(formatarMes(obra.entrega))}</p>
+          ) : null
         ) : (
           <div className="mt-4">
-            <div className="mb-1.5 flex items-baseline justify-between text-sm">
+            <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
               <span className="text-white/70">
-                Fase {obra.faseAtual + 1}/{FASES_DA_OBRA.length} · {rotuloDaFase(obra.faseAtual)}
+                {t.phaseOf(obra.faseAtual + 1, fases.length)} · {fases[obra.faseAtual]}
               </span>
               <span className="font-heading font-bold text-[#ff6a13]">{obra.progresso}%</span>
             </div>
@@ -288,11 +330,14 @@ function CartaoDaObra({
         )}
       </div>
 
-      {/* O cartão inteiro abre a ficha, sem pôr o texto dentro de um <button>. */}
+      {/*
+        O cartão inteiro abre a ficha, sem pôr o texto dentro de um <button>.
+        Fica por cima da câmara: num cartão, um iframe não pode apanhar o toque.
+      */}
       <button
         type="button"
         onClick={onAbrir}
-        aria-label={`Ver a obra ${obra.nome} em ${obra.localidade}`}
+        aria-label={t.openWork(obra.localidade ? `${obra.nome} — ${obra.localidade}` : obra.nome)}
         className="absolute inset-0 z-[2] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[#ff6a13]"
       />
     </article>

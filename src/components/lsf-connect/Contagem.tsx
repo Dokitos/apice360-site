@@ -1,25 +1,18 @@
 "use client";
 
+import { useMemo } from "react";
 import { cn } from "@/lib/cn";
 import { Logo } from "@/components/ui/Logo";
 import { Icon } from "@/components/ui/Icon";
 import { LsfStructure } from "./LsfStructure";
 import { Particulas } from "./Particulas";
-
-const dataPorExtenso = new Intl.DateTimeFormat("pt-PT", {
-  timeZone: "Europe/Lisbon",
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-});
-const horaCurta = new Intl.DateTimeFormat("pt-PT", {
-  timeZone: "Europe/Lisbon",
-  hour: "2-digit",
-  minute: "2-digit",
-});
+import { TextoRealcado } from "./TextoRealcado";
+import { useLsfConnect } from "./contexto";
 
 type ContagemProps = {
+  eyebrow: string;
+  /** "LSF *CONNECT*" — o que está entre asteriscos sai a laranja. */
+  titulo: string;
   /** Momento da abertura, em ms. Na demo é daqui a 10 segundos. */
   alvo: number;
   /** A data do evento a sério — a que se escreve por extenso, mesmo na demo. */
@@ -36,6 +29,8 @@ type ContagemProps = {
 };
 
 export function Contagem({
+  eyebrow,
+  titulo,
   alvo,
   evento,
   anunciado,
@@ -47,6 +42,20 @@ export function Contagem({
   onEcraInteiro,
   onDemo,
 }: ContagemProps) {
+  const { t } = useLsfConnect();
+  const [dataPorExtenso, horaCurta] = useMemo(
+    () => [
+      new Intl.DateTimeFormat(t.intlLocale, {
+        timeZone: "Europe/Lisbon",
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }),
+      new Intl.DateTimeFormat(t.intlLocale, { timeZone: "Europe/Lisbon", hour: "2-digit", minute: "2-digit" }),
+    ],
+    [t.intlLocale],
+  );
   const restante = agora === null ? null : Math.max(0, alvo - agora);
   const segundosTotais = restante === null ? null : Math.ceil(restante / 1000);
   const final = segundosTotais !== null && segundosTotais <= 10 && segundosTotais > 0;
@@ -95,31 +104,31 @@ export function Contagem({
             <BotaoRedondo
               onClick={onSom}
               icon={somLigado ? "volume_up" : "volume_off"}
-              label={somLigado ? "Som ligado" : "Ativar som"}
+              label={somLigado ? t.soundOn : t.soundOff}
               ativo={somLigado}
             />
             <BotaoRedondo
               onClick={onEcraInteiro}
               icon={emEcraInteiro ? "fullscreen_exit" : "fullscreen"}
-              label={emEcraInteiro ? "Sair do ecrã inteiro" : "Ecrã inteiro"}
+              label={emEcraInteiro ? t.exitFullscreen : t.fullscreen}
             />
-            <BotaoRedondo onClick={onDemo} icon="play_arrow" label="Ver abertura (demo 10 s)" />
+            <BotaoRedondo onClick={onDemo} icon="play_arrow" label={t.previewOpening} />
           </div>
         </header>
 
         <main className="mt-auto px-5 pb-10 text-center md:px-10 md:pb-14">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.42em] text-[#ff6a13] md:text-xs">
-            Ápice360 · Construção em LSF
-          </p>
+          {eyebrow ? (
+            <p className="text-[11px] font-semibold uppercase tracking-[0.42em] text-[#ff6a13] md:text-xs">{eyebrow}</p>
+          ) : null}
           <h1 className="mt-3 font-heading text-5xl font-extrabold tracking-[0.12em] md:text-8xl">
-            LSF <span className="text-[#ff6a13]">CONNECT</span>
+            <TextoRealcado texto={titulo} />
           </h1>
 
           <div className="mx-auto mt-8 grid max-w-3xl grid-cols-4 gap-2 md:mt-10 md:gap-4">
-            <Bloco valor={partes?.dias} rotulo="Dias" />
-            <Bloco valor={partes?.horas} rotulo="Horas" />
-            <Bloco valor={partes?.minutos} rotulo="Minutos" />
-            <Bloco valor={partes?.segundos} rotulo="Segundos" />
+            <Bloco valor={partes?.dias} rotulo={t.days} />
+            <Bloco valor={partes?.horas} rotulo={t.hours} />
+            <Bloco valor={partes?.minutos} rotulo={t.minutes} />
+            <Bloco valor={partes?.segundos} rotulo={t.seconds} />
           </div>
 
           <div className="mx-auto mt-8 max-w-3xl">
@@ -130,7 +139,7 @@ export function Contagem({
               />
             </div>
             <p className="mt-4 text-sm text-white/60 md:text-base">
-              {primeiraMaiuscula(dataPorExtenso.format(dataDoEvento))} · {horaCurta.format(dataDoEvento)} (Lisboa)
+              {primeiraMaiuscula(dataPorExtenso.format(dataDoEvento))} · {horaCurta.format(dataDoEvento)} ({t.lisbon})
             </p>
           </div>
         </main>

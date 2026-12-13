@@ -14,6 +14,7 @@ const PAGES = [
   { key: "AREA_ARQUITETO", label: "Área do Arquiteto" },
   { key: "LP", label: "Landing Page (/lp)" },
   { key: "LSF", label: "LSF (/lsf)" },
+  { key: "LSF_CONNECT", label: "LSF Connect (/lsfconnect)" },
 ] as const;
 
 export default async function SeoPage() {

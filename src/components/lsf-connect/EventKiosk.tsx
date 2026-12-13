@@ -7,20 +7,25 @@ import { Icon } from "@/components/ui/Icon";
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
 import { useKioskLockdown } from "@/components/kiosk/useKioskLockdown";
 import { getDictionary } from "@/lib/dictionary";
+import { imageDisplayStyle, parseImageDisplay } from "@/lib/image-display";
+import type { TextosTablet } from "@/lib/lsf-connect";
 import type { SiteLocale } from "@/lib/locale";
 import { LsfStructure } from "./LsfStructure";
 import { Particulas } from "./Particulas";
 
-/** Sem toques durante este tempo, aparece o aviso "Ainda está aí?". */
-const INATIVIDADE_MS = 60_000;
-/** Segundos do aviso antes de o formulário recomeçar sozinho. */
-const AVISO_S = 15;
 /** Saída para a equipa: cinco toques seguidos no logótipo. */
 const TOQUES_PARA_SAIR = 5;
 const JANELA_DOS_TOQUES = 3000;
 
 type EventKioskProps = {
   locale: SiteLocale;
+  /** Textos e imagem do ecrã de convite (painel: LSF Connect → Tablet). */
+  textos: TextosTablet;
+  /** Sem toques durante este tempo, aparece o aviso "Ainda está aí?". */
+  inatividadeSegundos: number;
+  /** Segundos do aviso antes de o formulário recomeçar sozinho. */
+  avisoSegundos: number;
+  mostrarIdiomas: boolean;
   /** O simulador. Volta a ser montado do zero a cada pessoa nova. */
   children: ReactNode;
 };
@@ -41,8 +46,18 @@ type EventKioskProps = {
  * O que a página não consegue bloquear (botão de início, notificações,
  * mudar de app) trata-se no próprio tablet: ver docs/lsf-connect.md.
  */
-export function EventKiosk({ locale, children }: EventKioskProps) {
+export function EventKiosk({
+  locale,
+  textos,
+  inatividadeSegundos,
+  avisoSegundos,
+  mostrarIdiomas,
+  children,
+}: EventKioskProps) {
   const t = getDictionary(locale).lp.simulator;
+  const INATIVIDADE_MS = Math.max(15, inatividadeSegundos) * 1000;
+  const AVISO_S = Math.max(5, avisoSegundos);
+  const imagem = textos.imagem ? parseImageDisplay(textos.imagem) : null;
   const router = useRouter();
   const [ecra, setEcra] = useState<"convite" | "formulario">("convite");
   const [sessao, setSessao] = useState(0);
@@ -91,7 +106,7 @@ export function EventKiosk({ locale, children }: EventKioskProps) {
       eventos.forEach((e) => window.removeEventListener(e, atividade, { capture: true }));
       clearInterval(id);
     };
-  }, [ecra, recomecar]);
+  }, [ecra, recomecar, INATIVIDADE_MS, AVISO_S]);
 
   function tocarNoLogotipo() {
     const agora = Date.now();
@@ -123,15 +138,30 @@ export function EventKiosk({ locale, children }: EventKioskProps) {
         </div>
 
         <div className="relative w-full max-w-3xl">
-          <LsfStructure progresso={1} className="mx-auto w-[min(80vw,640px)] opacity-90" />
-          <h1 className="mt-8 text-balance font-heading text-4xl font-extrabold leading-tight tracking-tight text-white md:text-6xl">
-            {t.kioskTapBody}
+          {imagem ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={imagem.src}
+              alt=""
+              className="mx-auto aspect-[16/10] w-[min(80vw,640px)] rounded-2xl"
+              style={imageDisplayStyle(imagem)}
+            />
+          ) : (
+            <LsfStructure progresso={1} className="mx-auto w-[min(80vw,640px)] opacity-90" />
+          )}
+          {textos.eyebrow ? (
+            <p className="mt-8 text-xs font-bold uppercase tracking-[0.32em] text-[#ff6a13] md:text-sm">{textos.eyebrow}</p>
+          ) : null}
+          <h1
+            className={`${textos.eyebrow ? "mt-3" : "mt-8"} text-balance font-heading text-4xl font-extrabold leading-tight tracking-tight text-white md:text-6xl`}
+          >
+            {textos.titulo ?? t.kioskTapBody}
           </h1>
         </div>
 
         <span className="relative flex animate-pulse items-center gap-3 rounded-full bg-[#ff6a13] px-8 py-5 text-lg font-bold uppercase tracking-wider text-white shadow-[0_0_60px_rgba(255,106,19,0.55)] md:text-xl">
           <Icon name="touch_app" className="text-3xl" />
-          {t.kioskTap}
+          {textos.botao ?? t.kioskTap}
         </span>
       </button>
     );
@@ -147,7 +177,7 @@ export function EventKiosk({ locale, children }: EventKioskProps) {
           LSF <span className="text-primary">CONNECT</span>
         </span>
         <div className="flex items-center gap-3">
-          <LanguageSwitcher locale={locale} variant="compact" />
+          {mostrarIdiomas ? <LanguageSwitcher locale={locale} variant="compact" /> : null}
           <button
             type="button"
             onClick={recomecar}

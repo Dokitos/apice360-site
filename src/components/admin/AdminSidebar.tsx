@@ -77,6 +77,7 @@ const navGroups: NavGroup[] = [
       { href: "/admin/page-sections", label: "Secções de Página", icon: "dashboard_customize", resource: "page_sections" },
       { href: "/admin/pages", label: "Páginas Personalizadas", icon: "note_add", resource: "custom_pages" },
       { href: "/admin/landing-page", label: "Landing Page (/lp)", icon: "ads_click", resource: "landing_page" },
+      { href: "/admin/lsf-connect", label: "LSF Connect", icon: "live_tv", resource: "lsf_connect" },
       { href: "/admin/services", label: "Serviços", icon: "engineering", resource: "services" },
       { href: "/admin/portfolio", label: "Portfólio", icon: "photo_library", resource: "portfolio" },
       { href: "/admin/partners", label: "Parceiros", icon: "handshake", resource: "partners" },

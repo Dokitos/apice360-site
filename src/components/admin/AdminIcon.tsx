@@ -8,7 +8,7 @@ import {
   Mail, MailCheck, Megaphone, Menu, MessageCircle, MessageSquare, MousePointer2,
   Paperclip, Pencil, Phone, Plus, Quote, RefreshCw, Search, Send, Settings2,
   ShieldCheck, ShieldX, Tag, Target, Trash2, TrendingUp, TriangleAlert,
-  Users, UserRoundCog, Video, Wrench, X, XCircle, type LucideIcon,
+  Users, UserRoundCog, Video, Wrench, X, XCircle, Cctv, Tablet, type LucideIcon,
 } from "lucide-react";
 import { Icon as ContentIcon } from "@/components/ui/Icon";
 import { cn } from "@/lib/cn";
@@ -39,6 +39,7 @@ const icons: Record<string, LucideIcon> = {
   format_h2: Heading2, format_h3: Heading3, format_list_bulleted: List,
   format_list_numbered: ListOrdered, code: Code, data_object: Braces, link: Link2,
   palette: Palette, image: Image, csv: FileDown, table_chart: Table2, picture_as_pdf: FileDown,
+  live_tv: Cctv, videocam: Cctv, tablet: Tablet,
 };
 
 export function AdminIcon({ name, className, filled = false }: {

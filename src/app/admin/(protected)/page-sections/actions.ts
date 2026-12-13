@@ -17,7 +17,8 @@ type PageKeyValue =
   | "CONTACTO"
   | "AREA_ARQUITETO"
   | "LP"
-  | "LSF";
+  | "LSF"
+  | "LSF_CONNECT";
 
 const SECTION_FIELDS = [
   { key: "eyebrow" },

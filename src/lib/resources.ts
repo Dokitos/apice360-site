@@ -18,6 +18,7 @@ export const RESOURCES = [
   "custom_pages",
   "landing_page",
   "email",
+  "lsf_connect",
 ] as const;
 
 export type Resource = (typeof RESOURCES)[number];
@@ -39,6 +40,7 @@ export const RESOURCE_LABELS: Record<Resource, string> = {
   custom_pages: "Páginas Personalizadas",
   landing_page: "Landing Page (/lp)",
   email: "Caixa de Correio",
+  lsf_connect: "LSF Connect",
 };
 
 export const PERMISSION_ACTIONS = ["view", "create", "edit", "delete"] as const;

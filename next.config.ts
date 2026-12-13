@@ -28,7 +28,11 @@ const nextConfig: NextConfig = {
       "https://*.googletagmanager.com",
       "https://www.facebook.com",
     ];
-    const csp = (frameAncestors: string) =>
+    // As câmaras do LSF Connect são mostradas dentro da página (embed da
+    // plataforma, YouTube ou stream HLS de um servidor qualquer). Por isso,
+    // só nessas páginas, a CSP deixa embutir e pedir streams de qualquer
+    // origem https — ver src/lib/lsf-connect-camera.ts.
+    const csp = (frameAncestors: string, cameras = false) =>
       [
         "default-src 'self'",
         "img-src 'self' https: data: blob:",
@@ -42,7 +46,10 @@ const nextConfig: NextConfig = {
         // vercel.com e o host do Blob: o painel envia os ficheiros da galeria
         // do browser directamente para o armazenamento, sem passarem pelo
         // servidor (ver api/admin/upload/token).
-        `connect-src 'self' https://services.arcgisonline.com https://vercel.com https://*.public.blob.vercel-storage.com ${analyticsEndpoints.join(" ")}`,
+        cameras
+          ? "connect-src 'self' https:"
+          : `connect-src 'self' https://services.arcgisonline.com https://vercel.com https://*.public.blob.vercel-storage.com ${analyticsEndpoints.join(" ")}`,
+        ...(cameras ? ["frame-src https:"] : []),
         "worker-src 'self' blob:",
         `frame-ancestors ${frameAncestors}`,
         "base-uri 'self'",
@@ -75,6 +82,11 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: csp("'self'") },
         ],
       },
+      // Mais abaixo para ganhar à regra geral: só aqui as câmaras podem ser embutidas.
+      ...["/lsfconnect", "/lsfconnect/:path*", "/admin/lsf-connect/:path*"].map((source) => ({
+        source,
+        headers: [{ key: "Content-Security-Policy", value: csp("'none'", true) }],
+      })),
     ];
   },
 };

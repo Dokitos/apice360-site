@@ -1,21 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Obra } from "@/lib/lsf-connect";
+import type { LsfConnectConfig, Obra, TextosLsfConnect } from "@/lib/lsf-connect";
+import type { SiteLocale } from "@/lib/site-locales";
 import { useKioskLockdown } from "@/components/kiosk/useKioskLockdown";
 import * as som from "./som";
 import { Contagem } from "./Contagem";
 import { Abertura } from "./Abertura";
 import { Portal } from "./Portal";
+import { LsfConnectProvider } from "./contexto";
 
 type LsfConnectExperienceProps = {
-  /** ISO da abertura, decidido no servidor. */
-  eventoEm: string;
-  anunciadoEm: string;
+  locale: SiteLocale;
+  /** Data do evento e comportamento, do painel. */
+  config: LsfConnectConfig;
+  textos: TextosLsfConnect;
   /** Date.now() do servidor no momento em que a página foi gerada. */
   horaDoServidor: number;
   obras: Obra[];
-  whatsappUrl: string | null;
   /** ?portal=1 — salta a contagem (para mostrar o portal antes do evento). */
   saltarParaPortal: boolean;
   /** ?demo=1 — arranca logo a demo de 10 segundos. */
@@ -37,18 +39,20 @@ type Ecra = "contagem" | "portal";
  * adiantado abre no mesmo segundo que os outros.
  */
 export function LsfConnectExperience({
-  eventoEm,
-  anunciadoEm,
+  locale,
+  config,
+  textos,
   horaDoServidor,
   obras,
-  whatsappUrl,
-  saltarParaPortal,
+  saltarParaPortal: saltarPedido,
   demoInicial,
   modoEvento,
   obraInicial,
 }: LsfConnectExperienceProps) {
-  const evento = Date.parse(eventoEm);
-  const anunciado = Date.parse(anunciadoEm);
+  const evento = Date.parse(config.eventoEm);
+  const anunciado = Date.parse(config.anunciadoEm);
+  // Contagem desligada no painel: o portal abre direto (a demo continua a dar).
+  const saltarParaPortal = saltarPedido || (!config.mostrarContagem && !demoInicial);
 
   // Diferença entre o relógio do servidor e o do dispositivo.
   const desvio = useRef<number | null>(null);
@@ -182,13 +186,15 @@ export function LsfConnectExperience({
   }, [evento]);
 
   return (
-    <>
+    <LsfConnectProvider locale={locale} fases={textos.fases}>
       {ecraInteiroPedido ? <ModoQuiosque /> : null}
 
       {ecra === null ? <div className="lsfc fixed inset-0" /> : null}
 
       {ecra === "contagem" ? (
         <Contagem
+          eyebrow={textos.contagem.eyebrow}
+          titulo={textos.contagem.titulo}
           alvo={alvo}
           evento={evento}
           anunciado={anunciado}
@@ -205,14 +211,22 @@ export function LsfConnectExperience({
       {ecra === "portal" ? (
         <Portal
           obras={obras}
-          whatsappUrl={whatsappUrl}
+          textos={textos}
+          rotacaoSegundos={config.rotacaoSegundos}
           obraInicial={obraInicial}
           modoEventoInicial={modoEvento}
         />
       ) : null}
 
-      {aAbrir ? <Abertura onRevelar={revelarPortal} onFim={terminarAbertura} /> : null}
-    </>
+      {aAbrir ? (
+        <Abertura
+          titulo={textos.abertura.titulo}
+          subtitulo={textos.abertura.subtitulo}
+          onRevelar={revelarPortal}
+          onFim={terminarAbertura}
+        />
+      ) : null}
+    </LsfConnectProvider>
   );
 }
 

@@ -1,35 +1,77 @@
 /**
- * LSF Connect — o evento da Ápice360 e o portal das obras.
+ * LSF Connect — tipos e valores por omissão partilhados entre o servidor, o
+ * portal e o painel. Sem acesso à base de dados: isso está em
+ * lsf-connect.server.ts. Ver docs/lsf-connect.md.
  *
- * ESTADO: protótipo para validar com o cliente (ver docs/lsf-connect.md).
- * As obras abaixo são de demonstração: nomes, localidades, fases e
- * percentagens são inventados, as fotografias são renders e a "câmara" é um
- * timelapse. Quando o formato for aprovado, isto passa a vir da base de
- * dados (obras, fases, fotos, estado das câmaras), idealmente alimentado
- * pelo app de gestão de obras.
+ * O que se edita onde:
+ *   - textos e imagens: Secções de Página → LSF Connect (page = LSF_CONNECT);
+ *   - data do evento e tablets: Conteúdos → LSF Connect;
+ *   - obras: as do portefólio, com o estado/fase/câmaras definidos em
+ *     Conteúdos → LSF Connect → Obras.
  */
-
-/**
- * Hora de abertura, sempre do servidor — nunca do relógio do tablet ou do
- * ecrã, para todos abrirem no mesmo segundo. 13/01/2027 às 19:00 em Lisboa
- * (em janeiro Lisboa está em UTC+0). Pode ser mudada sem deploy com a
- * variável de ambiente LSF_CONNECT_EVENT_AT.
- */
-export const LSF_CONNECT_DEFAULT_EVENT_AT = "2027-01-13T19:00:00+00:00";
-
-/** Início da barra de progresso da contagem: o dia em que o evento é anunciado. */
-export const LSF_CONNECT_ANNOUNCED_AT = "2026-12-01T00:00:00+00:00";
 
 export const LSF_CONNECT_TIMEZONE = "Europe/Lisbon";
 
-export function lsfConnectEventAt(): string {
-  const fromEnv = process.env.LSF_CONNECT_EVENT_AT;
-  if (fromEnv && !Number.isNaN(Date.parse(fromEnv))) return fromEnv;
-  return LSF_CONNECT_DEFAULT_EVENT_AT;
-}
+/** Usado enquanto o painel não tiver gravado a data (13/01/2027, 19:00 em Lisboa = UTC+0). */
+export const LSF_CONNECT_DEFAULT_EVENT_AT = "2027-01-13T19:00:00.000Z";
 
-/** As fases de uma obra em LSF, pela ordem em que acontecem. */
-export const FASES_DA_OBRA = [
+export type LsfConnectConfig = {
+  eventoEm: string;
+  anunciadoEm: string;
+  mostrarContagem: boolean;
+  rotacaoSegundos: number;
+  quiosqueInatividadeSegundos: number;
+  quiosqueAvisoSegundos: number;
+  quiosqueMostrarIdiomas: boolean;
+};
+
+export type CamaraDaObra = { id: string; nome: string; url: string; tipo: string };
+export type FotoDaObra = { src: string; alt: string };
+
+export type Obra = {
+  id: string;
+  slug: string;
+  nome: string;
+  /** Sempre aproximada — a do portefólio, nunca a morada. */
+  localidade: string | null;
+  resumo: string | null;
+  estado: "EM_EXECUCAO" | "CONCLUIDA";
+  /** Índice em `fases`. */
+  faseAtual: number;
+  progresso: number;
+  /** "AAAA-MM" */
+  inicio: string | null;
+  entrega: string | null;
+  areaM2: number | null;
+  fotos: FotoDaObra[];
+  /** Só as câmaras ligadas. A primeira é a que aparece no cartão. */
+  camaras: CamaraDaObra[];
+};
+
+/** Textos da página, já no idioma de quem a vê. Vêm das secções; faltando uma, valem os de baixo. */
+export type TextosLsfConnect = {
+  contagem: { eyebrow: string; titulo: string };
+  abertura: { titulo: string; subtitulo: string };
+  hero: { eyebrow: string; titulo: string; texto: string; imagem: string | null };
+  numeros: { visivel: boolean; emExecucao: string; aoVivo: string; entregues: string };
+  emExecucao: { visivel: boolean; titulo: string; subtitulo: string };
+  entregues: { visivel: boolean; titulo: string; subtitulo: string };
+  cta: { visivel: boolean; eyebrow: string; titulo: string; texto: string; botao: string; url: string | null };
+  rodape: { titulo: string; texto: string };
+  fases: string[];
+};
+
+/** Vazio = o texto fixo do simulador, no idioma escolhido no tablet. */
+export type TextosTablet = {
+  eyebrow: string;
+  titulo: string | null;
+  botao: string | null;
+  imagem: string | null;
+  formularioTitulo: string | null;
+  formularioSubtitulo: string | null;
+};
+
+export const FASES_POR_OMISSAO = [
   "Fundações",
   "Estrutura LSF",
   "Cobertura e fecho",
@@ -37,176 +79,105 @@ export const FASES_DA_OBRA = [
   "Acabamentos interiores",
   "Arranjos exteriores",
   "Entrega de chaves",
-] as const;
-
-export type EstadoDaCamara = "AO_VIVO" | "OFFLINE" | "SEM_CAMARA";
-
-export type FotoDaObra = {
-  src: string;
-  /** Índice em FASES_DA_OBRA, ou -1 para o projeto 3D. */
-  fase: number;
-};
-
-export type Obra = {
-  slug: string;
-  nome: string;
-  /** Sempre aproximada — concelho ou região, nunca a morada. */
-  localidade: string;
-  /** Pisos — a tipologia (T3, T4) já vai no nome. */
-  tipologia: string;
-  areaM2: number;
-  estado: "EM_EXECUCAO" | "CONCLUIDA";
-  /** Índice em FASES_DA_OBRA. */
-  faseAtual: number;
-  progresso: number;
-  inicio: string;
-  /** Previsão de entrega (em execução) ou data de entrega (concluída). */
-  entrega: string;
-  camara: {
-    estado: EstadoDaCamara;
-    nome?: string;
-    /** No protótipo, um timelapse em WebP animado; em produção, HLS/WebRTC. */
-    stream?: string;
-    /** Espelha a imagem, para duas câmaras de demonstração não parecerem iguais. */
-    espelhar?: boolean;
-  };
-  fotos: FotoDaObra[];
-};
-
-const F = (n: number) => `/lsfconnect/fase-${n}.webp`;
-const R = (n: number) => `/lsfconnect/obra-${String(n).padStart(2, "0")}.webp`;
-
-/** Fotografias por fase da moradia de demonstração, até à fase indicada. */
-function fotosAteFase(fase: number, projeto?: number): FotoDaObra[] {
-  const todas: FotoDaObra[] = [
-    { src: F(1), fase: 1 },
-    { src: F(2), fase: 2 },
-    { src: F(3), fase: 3 },
-    { src: F(4), fase: 3 },
-    { src: F(6), fase: 4 },
-    { src: F(5), fase: 5 },
-    { src: F(7), fase: 5 },
-    { src: F(8), fase: 6 },
-  ];
-  const ate = todas.filter((f) => f.fase <= fase);
-  return projeto ? [{ src: R(projeto), fase: -1 }, ...ate] : ate;
-}
-
-export const OBRAS_DEMO: Obra[] = [
-  {
-    slug: "moradia-sintra",
-    nome: "Moradia T4",
-    localidade: "Sintra",
-    tipologia: "2 pisos",
-    areaM2: 210,
-    estado: "EM_EXECUCAO",
-    faseAtual: 3,
-    progresso: 62,
-    inicio: "2026-07",
-    entrega: "2027-04",
-    camara: { estado: "AO_VIVO", nome: "CAM 01 · Fachada", stream: "/lsfconnect/timelapse.webp" },
-    fotos: fotosAteFase(3),
-  },
-  {
-    slug: "moradia-leiria",
-    nome: "Moradia T3",
-    localidade: "Leiria",
-    tipologia: "2 pisos",
-    areaM2: 165,
-    estado: "EM_EXECUCAO",
-    faseAtual: 2,
-    progresso: 41,
-    inicio: "2026-09",
-    entrega: "2027-06",
-    camara: { estado: "OFFLINE", nome: "CAM 03 · Vista geral" },
-    fotos: fotosAteFase(2, 5),
-  },
-  {
-    slug: "moradia-setubal",
-    nome: "Moradia T3 com piscina",
-    localidade: "Setúbal",
-    tipologia: "2 pisos",
-    areaM2: 188,
-    estado: "EM_EXECUCAO",
-    faseAtual: 4,
-    progresso: 81,
-    inicio: "2026-04",
-    entrega: "2027-02",
-    camara: { estado: "AO_VIVO", nome: "CAM 02 · Vista geral", stream: "/lsfconnect/timelapse.webp", espelhar: true },
-    fotos: fotosAteFase(4),
-  },
-  {
-    slug: "moradia-caldas",
-    nome: "Moradia térrea T2",
-    localidade: "Caldas da Rainha",
-    tipologia: "1 piso",
-    areaM2: 118,
-    estado: "EM_EXECUCAO",
-    faseAtual: 1,
-    progresso: 24,
-    inicio: "2026-11",
-    entrega: "2027-07",
-    camara: { estado: "OFFLINE", nome: "CAM 04 · Estrutura" },
-    fotos: fotosAteFase(1, 7),
-  },
-  {
-    slug: "moradia-cascais",
-    nome: "Moradia T4",
-    localidade: "Cascais",
-    tipologia: "2 pisos",
-    areaM2: 240,
-    estado: "CONCLUIDA",
-    faseAtual: 6,
-    progresso: 100,
-    inicio: "2025-09",
-    entrega: "2026-05",
-    camara: { estado: "SEM_CAMARA" },
-    fotos: [R(1), R(4)].map((src) => ({ src, fase: 6 })),
-  },
-  {
-    slug: "moradia-obidos",
-    nome: "Moradia T3",
-    localidade: "Óbidos",
-    tipologia: "2 pisos",
-    areaM2: 172,
-    estado: "CONCLUIDA",
-    faseAtual: 6,
-    progresso: 100,
-    inicio: "2025-06",
-    entrega: "2026-02",
-    camara: { estado: "SEM_CAMARA" },
-    fotos: [R(3), R(12), R(6)].map((src) => ({ src, fase: 6 })),
-  },
-  {
-    slug: "moradia-torres-vedras",
-    nome: "Moradia T3",
-    localidade: "Torres Vedras",
-    tipologia: "2 pisos",
-    areaM2: 180,
-    estado: "CONCLUIDA",
-    faseAtual: 6,
-    progresso: 100,
-    inicio: "2025-03",
-    entrega: "2025-11",
-    camara: { estado: "SEM_CAMARA" },
-    fotos: [R(2), R(11)].map((src) => ({ src, fase: 6 })),
-  },
-  {
-    slug: "moradia-ericeira",
-    nome: "Moradia com piscina",
-    localidade: "Ericeira",
-    tipologia: "2 pisos",
-    areaM2: 226,
-    estado: "CONCLUIDA",
-    faseAtual: 6,
-    progresso: 100,
-    inicio: "2025-01",
-    entrega: "2025-09",
-    camara: { estado: "SEM_CAMARA" },
-    fotos: [R(10), R(9)].map((src) => ({ src, fase: 6 })),
-  },
 ];
 
-export function rotuloDaFase(fase: number): string {
-  return fase < 0 ? "Projeto 3D" : (FASES_DA_OBRA[fase] ?? "");
+export const TEXTOS_POR_OMISSAO: TextosLsfConnect = {
+  contagem: { eyebrow: "Ápice360 · Construção em LSF", titulo: "LSF *CONNECT*" },
+  abertura: { titulo: "LSF *CONNECT*", subtitulo: "Ápice360 · As nossas obras, ao vivo" },
+  hero: {
+    eyebrow: "Ao vivo agora",
+    titulo: "As nossas obras em Light Steel Framing, *em tempo real.*",
+    texto:
+      "Acompanhe as moradias que a Ápice360 está a construir: em direto quando a câmara da obra está ligada, e através das fotografias quando não está.",
+    imagem: null,
+  },
+  numeros: { visivel: true, emExecucao: "Obras em execução", aoVivo: "Câmaras ao vivo", entregues: "Obras entregues" },
+  emExecucao: { visivel: true, titulo: "Em execução", subtitulo: "Fase atual e avanço de cada obra." },
+  entregues: { visivel: true, titulo: "Obras entregues", subtitulo: "Casas em LSF onde já se vive." },
+  cta: {
+    visivel: true,
+    eyebrow: "A próxima obra",
+    titulo: "Pode ser a sua.",
+    texto: "Faça já a sua estimativa num dos tablets do evento, ou fale connosco e marcamos uma visita a uma obra em curso.",
+    botao: "Falar no WhatsApp",
+    url: null,
+  },
+  rodape: {
+    titulo: "© Ápice360 · Construção em LSF — LSF Connect",
+    texto: "Localizações aproximadas: nunca mostramos a morada de uma obra.",
+  },
+  fases: FASES_POR_OMISSAO,
+};
+
+export const TEXTOS_TABLET_POR_OMISSAO: TextosTablet = {
+  eyebrow: "",
+  titulo: "Simule o custo da sua casa em LSF em 1 minuto.",
+  botao: "Toque para começar",
+  imagem: null,
+  formularioTitulo: null,
+  formularioSubtitulo: null,
+};
+
+/**
+ * "As nossas obras, *em tempo real.*" → partes normais e realçadas. Os
+ * asteriscos são a forma de, no painel, pôr parte de um título a laranja.
+ */
+export function partesRealcadas(texto: string): { texto: string; realce: boolean }[] {
+  return texto
+    .split(/(\*[^*]+\*)/g)
+    .filter(Boolean)
+    .map((parte) =>
+      parte.startsWith("*") && parte.endsWith("*") && parte.length > 2
+        ? { texto: parte.slice(1, -1), realce: true }
+        : { texto: parte, realce: false },
+    );
+}
+
+/** Sem os asteriscos — para títulos de separador, leitores de ecrã, etc. */
+export function semRealce(texto: string): string {
+  return texto.replace(/\*([^*]+)\*/g, "$1");
+}
+
+// ---------- Hora de Lisboa ----------
+
+function partesEmLisboa(data: Date) {
+  const partes = new Intl.DateTimeFormat("en-GB", {
+    timeZone: LSF_CONNECT_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(data);
+  const valor = (tipo: string) => Number(partes.find((p) => p.type === tipo)?.value ?? 0);
+  return { ano: valor("year"), mes: valor("month"), dia: valor("day"), hora: valor("hour"), minuto: valor("minute") };
+}
+
+const dois = (n: number) => String(n).padStart(2, "0");
+
+/** Data → "AAAA-MM-DDTHH:MM" na hora de Lisboa, para um <input type="datetime-local">. */
+export function paraCampoDeLisboa(data: Date): string {
+  const p = partesEmLisboa(data);
+  return `${p.ano}-${dois(p.mes)}-${dois(p.dia)}T${dois(p.hora)}:${dois(p.minuto)}`;
+}
+
+/**
+ * "AAAA-MM-DDTHH:MM" escrito como hora de Lisboa → a Date certa, com a hora
+ * de verão tratada. O painel pede a hora "de Lisboa" seja qual for o fuso de
+ * quem está a editar.
+ */
+export function deCampoDeLisboa(valor: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(valor.trim());
+  if (!m) return null;
+  const [ano, mes, dia, hora, minuto] = m.slice(1).map(Number);
+  const pretendido = Date.UTC(ano, mes - 1, dia, hora, minuto);
+  let palpite = pretendido;
+  // Duas voltas chegam para acertar a diferença para UTC, mesmo perto da mudança de hora.
+  for (let i = 0; i < 2; i++) {
+    const p = partesEmLisboa(new Date(palpite));
+    palpite += pretendido - Date.UTC(p.ano, p.mes - 1, p.dia, p.hora, p.minuto);
+  }
+  return new Date(palpite);
 }

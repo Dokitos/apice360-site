@@ -34,6 +34,7 @@ enum PageKey {
   AREA_ARQUITETO
   LP
   LSF
+  LSF_CONNECT
 }
 
 enum ProjectCategory {
@@ -450,6 +451,8 @@ model PortfolioProject {
   updatedAt      DateTime             @updatedAt
   translations   ProjectTranslation[]
   images         ProjectImage[]
+  /// Como a obra aparece no portal do LSF Connect (estado, fase, câmaras).
+  lsfConnect     LsfConnectObra?
 }
 
 model ProjectTranslation {
@@ -825,4 +828,68 @@ model NewsletterSubscriber {
   updatedAt      DateTime  @updatedAt
 
   @@index([isActive])
+}
+
+/// LSF Connect — estado de uma obra no portal.
+enum LsfObraStatus {
+  EM_EXECUCAO
+  CONCLUIDA
+}
+
+/// LSF Connect — data do evento e comportamento do portal e dos tablets.
+/// Uma só linha (id "default"); os textos e imagens vivem em PageSection
+/// com page = LSF_CONNECT, como nas outras páginas.
+model LsfConnectSettings {
+  id                  String    @id @default("default")
+  /// Hora de abertura (UTC). Todos os ecrãs abrem por este relógio.
+  eventAt             DateTime
+  /// Início da barra de progresso da contagem.
+  announcedAt         DateTime?
+  /// Desligado: o portal abre direto, sem contagem nem abertura.
+  showCountdown       Boolean   @default(true)
+  /// Segundos de cada obra em destaque no modo evento.
+  rotationSeconds     Int       @default(14)
+  /// Tablets: segundos sem toques até ao aviso "Ainda está aí?".
+  kioskIdleSeconds    Int       @default(60)
+  /// Tablets: segundos do aviso antes de o formulário recomeçar.
+  kioskWarningSeconds Int       @default(15)
+  kioskShowLanguages  Boolean   @default(true)
+  updatedAt           DateTime  @updatedAt
+}
+
+/// LSF Connect — uma obra do portefólio no portal. Sem linha, a obra aparece
+/// como concluída e sem câmara; a linha só guarda o que o portefólio não tem.
+model LsfConnectObra {
+  id            String             @id @default(cuid())
+  projectId     String             @unique
+  project       PortfolioProject   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  isVisible     Boolean            @default(true)
+  order         Int                @default(0)
+  status        LsfObraStatus      @default(CONCLUIDA)
+  /// Índice na lista de fases (secção "phases" do LSF Connect).
+  currentPhase  Int                @default(0)
+  progress      Int                @default(100)
+  /// "AAAA-MM"
+  startMonth    String?
+  /// "AAAA-MM" — previsão (em execução) ou data de entrega (concluída).
+  deliveryMonth String?
+  areaM2        Int?
+  updatedAt     DateTime           @updatedAt
+  cameras       LsfConnectCamera[]
+}
+
+/// LSF Connect — uma câmara de uma obra. O link é mostrado dentro da própria
+/// obra (iframe, vídeo, HLS, YouTube ou imagem), nunca como link externo.
+model LsfConnectCamera {
+  id       String         @id @default(cuid())
+  obraId   String
+  obra     LsfConnectObra @relation(fields: [obraId], references: [id], onDelete: Cascade)
+  name     String
+  url      String
+  /// AUTO, IFRAME, YOUTUBE, HLS, VIDEO ou IMAGE — ver src/lib/lsf-connect-camera.ts.
+  type     String         @default("AUTO")
+  isOnline Boolean        @default(true)
+  order    Int            @default(0)
+
+  @@index([obraId])
 }

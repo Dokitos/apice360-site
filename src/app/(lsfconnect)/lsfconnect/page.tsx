@@ -1,15 +1,19 @@
 import type { Metadata, Viewport } from "next";
-import { getCta } from "@/lib/content";
-import { LSF_CONNECT_ANNOUNCED_AT, OBRAS_DEMO, lsfConnectEventAt } from "@/lib/lsf-connect";
+import { getPageSeo } from "@/lib/content";
+import { getLocale } from "@/lib/locale";
+import { getLsfConnectConfig, getLsfConnectObras, getLsfConnectTextos } from "@/lib/lsf-connect.server";
 import { LsfConnectExperience } from "@/components/lsf-connect/LsfConnectExperience";
 
-export const metadata: Metadata = {
-  title: "LSF Connect | Ápice 360",
-  description: "As obras em Light Steel Framing da Ápice360, ao vivo. Evento LSF Connect — 13 de janeiro de 2027.",
-  // Protótipo para validar com o cliente: fora do Google até haver domínio
-  // e formato decididos.
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  const seo = await getPageSeo("LSF_CONNECT", locale);
+  return {
+    title: seo?.title || "LSF Connect | Ápice 360",
+    description: seo?.description || "As obras em Light Steel Framing da Ápice360, ao vivo.",
+    // Fora do Google até haver domínio e formato decididos com o cliente.
+    robots: { index: false, follow: false },
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: "#05070a",
@@ -39,15 +43,17 @@ type PageProps = {
  */
 export default async function LsfConnectPage({ searchParams }: PageProps) {
   const params = await searchParams;
-  const whatsapp = await getCta("contact_whatsapp_commercial");
+  const locale = await getLocale();
+  const [config, textos] = await Promise.all([getLsfConnectConfig(), getLsfConnectTextos(locale)]);
+  const obras = await getLsfConnectObras(locale, textos.fases.length);
 
   return (
     <LsfConnectExperience
-      eventoEm={lsfConnectEventAt()}
-      anunciadoEm={LSF_CONNECT_ANNOUNCED_AT}
+      locale={locale}
+      config={config}
+      textos={textos}
       horaDoServidor={horaDoServidor()}
-      obras={OBRAS_DEMO}
-      whatsappUrl={whatsapp?.url ?? null}
+      obras={obras}
       saltarParaPortal={params.portal === "1" || Boolean(params.obra) || params.modo === "evento"}
       demoInicial={params.demo === "1"}
       modoEvento={params.modo === "evento"}

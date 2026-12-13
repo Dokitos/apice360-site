@@ -3,73 +3,38 @@
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
 import { Icon } from "@/components/ui/Icon";
-import { rotuloDaFase, type Obra } from "@/lib/lsf-connect";
+import type { CamaraDaObra, Obra } from "@/lib/lsf-connect";
+import { useLsfConnect } from "./contexto";
+import { CamaraEmbutida } from "./CamaraEmbutida";
 
-const horaDeLisboa = new Intl.DateTimeFormat("pt-PT", {
-  timeZone: "Europe/Lisbon",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-});
-const dataDeLisboa = new Intl.DateTimeFormat("pt-PT", {
-  timeZone: "Europe/Lisbon",
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-});
-
-function useRelogio(): Date | null {
-  const [agora, setAgora] = useState<Date | null>(null);
-  useEffect(() => {
-    // O primeiro valor também entra pelo intervalo, para o servidor e o
-    // browser desenharem o mesmo HTML.
-    const id = setInterval(() => setAgora(new Date()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  return agora;
-}
-
-/**
- * A câmara de uma obra. No protótipo o "sinal" é um timelapse; em produção
- * será o stream da câmara (HLS/WebRTC via MediaMTX ou go2rtc, ou o embed da
- * plataforma cloud). O selo "Sinal de demonstração" deixa isso claro a quem
- * estiver a ver.
- */
-export function CamaraAoVivo({ obra, grande = false }: { obra: Obra; grande?: boolean }) {
-  const agora = useRelogio();
+/** Uma câmara da obra, dentro do cartão ou da ficha, com o selo "Ao vivo" por cima. */
+export function CamaraAoVivo({ obra, camara, grande = false }: { obra: Obra; camara: CamaraDaObra; grande?: boolean }) {
+  const { t } = useLsfConnect();
 
   return (
     <div className="absolute inset-0 overflow-hidden bg-black">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={obra.camara.stream}
-        alt={`Câmara da obra ${obra.nome} — ${obra.localidade}`}
-        className={cn("h-full w-full object-cover", obra.camara.espelhar && "-scale-x-100")}
+      <CamaraEmbutida
+        url={camara.url}
+        tipo={camara.tipo}
+        titulo={`${camara.nome} — ${obra.nome}`}
+        semSinal={t.noSignal}
       />
-      <div className="lsfc-scanlines pointer-events-none absolute inset-0" />
-
-      <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3 md:p-4">
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3 md:p-4">
         <span className="flex items-center gap-2 rounded-full bg-black/65 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-white backdrop-blur">
           <span className="lsfc-live-dot" />
-          Ao vivo
+          {t.live}
         </span>
-        <span className="rounded bg-black/55 px-2 py-1 font-mono text-[10px] uppercase tracking-widest text-white/85 backdrop-blur">
-          {obra.camara.nome}
-        </span>
+        {camara.nome ? (
+          <span
+            className={cn(
+              "rounded bg-black/55 px-2 py-1 font-mono uppercase tracking-widest text-white/85 backdrop-blur",
+              grande ? "text-xs" : "text-[10px]",
+            )}
+          >
+            {camara.nome}
+          </span>
+        ) : null}
       </div>
-
-      <div
-        className={cn(
-          "absolute bottom-0 left-0 flex items-center gap-2 p-3 font-mono uppercase tracking-widest text-white/85 md:p-4",
-          grande ? "text-xs" : "text-[10px]",
-        )}
-      >
-        <span className="h-2 w-2 rounded-full bg-[#ff3b3b]" />
-        REC {agora ? `${dataDeLisboa.format(agora)} ${horaDeLisboa.format(agora)}` : "--/--/---- --:--:--"}
-      </div>
-      <span className="absolute bottom-3 right-3 rounded bg-white/10 px-2 py-0.5 font-mono text-[9px] uppercase tracking-widest text-white/60 backdrop-blur md:bottom-4 md:right-4">
-        Sinal de demonstração
-      </span>
     </div>
   );
 }
@@ -79,15 +44,14 @@ type SlideshowProps = {
   /** Atraso do arranque, para os cartões não mudarem de foto todos ao mesmo tempo. */
   atraso?: number;
   intervalo?: number;
-  legendas?: boolean;
 };
 
 /**
- * Fotos da obra por fase, com zoom lento, legenda da fase e pontos. É o que
- * um cartão mostra quando a câmara está offline — e sempre, numa obra
- * concluída.
+ * As fotografias da obra (as do portefólio), com zoom lento e pontos. É o
+ * que se vê quando a obra não tem câmara ligada.
  */
-export function SlideshowDaObra({ obra, atraso = 0, intervalo = 5500, legendas = true }: SlideshowProps) {
+export function SlideshowDaObra({ obra, atraso = 0, intervalo = 5500 }: SlideshowProps) {
+  const { t, fases } = useLsfConnect();
   const [ativa, setAtiva] = useState(0);
   const total = obra.fotos.length;
 
@@ -104,8 +68,16 @@ export function SlideshowDaObra({ obra, atraso = 0, intervalo = 5500, legendas =
     };
   }, [total, intervalo, atraso]);
 
-  const foto = obra.fotos[ativa];
-  const legenda = obra.estado === "CONCLUIDA" ? "Obra concluída" : foto ? rotuloDaFase(foto.fase) : "";
+  const concluida = obra.estado === "CONCLUIDA";
+  const legenda = concluida ? t.workCompleted : (fases[obra.faseAtual] ?? "");
+
+  if (total === 0) {
+    return (
+      <div className="absolute inset-0 flex items-center justify-center bg-[#0c1015]">
+        <Icon name={concluida ? "home" : "construction"} className="text-5xl text-white/15" />
+      </div>
+    );
+  }
 
   return (
     <div
@@ -115,16 +87,13 @@ export function SlideshowDaObra({ obra, atraso = 0, intervalo = 5500, legendas =
       {obra.fotos.map((f, i) => (
         <div key={f.src + i} className="lsfc-slide" data-active={i === ativa}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={f.src} alt={`${obra.nome} — ${rotuloDaFase(f.fase)}`} loading={i === 0 ? "eager" : "lazy"} />
+          <img src={f.src} alt={f.alt} loading={i === 0 ? "eager" : "lazy"} />
         </div>
       ))}
 
-      {legendas && legenda ? (
-        <span
-          key={ativa}
-          className="lsfc-fade-in absolute bottom-3 left-3 flex items-center gap-1.5 rounded bg-black/60 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur md:bottom-4 md:left-4"
-        >
-          <Icon name={obra.estado === "CONCLUIDA" ? "home" : "construction"} className="text-sm text-[#ff6a13]" />
+      {legenda ? (
+        <span className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded bg-black/60 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur md:bottom-4 md:left-4">
+          <Icon name={concluida ? "home" : "construction"} className="text-sm text-[#ff6a13]" />
           {legenda}
         </span>
       ) : null}
@@ -146,27 +115,40 @@ export function SlideshowDaObra({ obra, atraso = 0, intervalo = 5500, legendas =
   );
 }
 
-/** O que o cartão de uma obra mostra: a câmara se estiver ligada, senão as fotos. */
-export function MediaDaObra({ obra, atraso, grande }: { obra: Obra; atraso?: number; grande?: boolean }) {
-  if (obra.camara.estado === "AO_VIVO" && obra.camara.stream) return <CamaraAoVivo obra={obra} grande={grande} />;
+/** O que o cartão mostra: a primeira câmara ligada, senão as fotografias. */
+export function MediaDaObra({
+  obra,
+  camara,
+  atraso,
+  grande,
+}: {
+  obra: Obra;
+  /** Na ficha, a câmara escolhida no separador. */
+  camara?: CamaraDaObra | null;
+  atraso?: number;
+  grande?: boolean;
+}) {
+  const aMostrar = camara === undefined ? obra.camaras[0] : camara;
+  if (aMostrar) return <CamaraAoVivo obra={obra} camara={aMostrar} grande={grande} />;
   return <SlideshowDaObra obra={obra} atraso={atraso} />;
 }
 
-/** Selo do estado da obra, no canto do cartão. */
-export function SeloDaObra({ obra }: { obra: Obra }) {
-  if (obra.camara.estado === "AO_VIVO") return null; // a câmara já traz o seu
+/** Selo do estado da obra, no canto, quando não há câmara a mostrar. */
+export function SeloDaObra({ obra, aMostrarCamara }: { obra: Obra; aMostrarCamara: boolean }) {
+  const { t } = useLsfConnect();
+  if (aMostrarCamara) return null; // a câmara já traz o seu
   if (obra.estado === "CONCLUIDA") {
     return (
       <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-emerald-500/90 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white md:left-4 md:top-4">
         <Icon name="check_circle" className="text-sm" />
-        Concluída
+        {t.completed}
       </span>
     );
   }
   return (
     <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-black/65 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white/90 backdrop-blur md:left-4 md:top-4">
       <Icon name="videocam_off" className="text-sm text-white/60" />
-      Câmara offline · fotos da obra
+      {t.cameraOffline}
     </span>
   );
 }

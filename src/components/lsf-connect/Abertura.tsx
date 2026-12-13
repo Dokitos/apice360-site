@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
+import { partesRealcadas } from "@/lib/lsf-connect";
 import * as som from "./som";
-
-const TITULO = "LSF CONNECT";
 
 /** Os tempos da sequência, em ms a partir do segundo zero. */
 const T = {
@@ -17,6 +16,9 @@ const T = {
 };
 
 type AberturaProps = {
+  /** "LSF *CONNECT*" — as letras entre asteriscos saem a laranja. */
+  titulo: string;
+  subtitulo: string;
   /** Chamado quando as portas começam a abrir: o portal tem de já estar por trás. */
   onRevelar: () => void;
   onFim: () => void;
@@ -27,7 +29,12 @@ type AberturaProps = {
  * letra sobre duas portas metálicas, e as portas a abrir para revelar o
  * portal.
  */
-export function Abertura({ onRevelar, onFim }: AberturaProps) {
+export function Abertura({ titulo, subtitulo: textoDoSubtitulo, onRevelar, onFim }: AberturaProps) {
+  // Letra a letra, cada uma com a cor da parte do título a que pertence.
+  const [letrasDoTitulo] = useState(() =>
+    partesRealcadas(titulo).flatMap((parte) => parte.texto.split("").map((c) => ({ c, realce: parte.realce }))),
+  );
+  const TITULO = letrasDoTitulo.map((l) => l.c).join("");
   const [letras, setLetras] = useState(0);
   const [subtitulo, setSubtitulo] = useState(false);
   const [tituloSai, setTituloSai] = useState(false);
@@ -36,11 +43,12 @@ export function Abertura({ onRevelar, onFim }: AberturaProps) {
   useEffect(() => {
     som.impacto();
     const timers: ReturnType<typeof setTimeout>[] = [];
-    for (let i = 0; i < TITULO.length; i++) {
+    const total = letrasDoTitulo.length;
+    for (let i = 0; i < total; i++) {
       timers.push(
         setTimeout(() => {
           setLetras(i + 1);
-          if (TITULO[i] !== " ") som.letra(i);
+          if (letrasDoTitulo[i]?.c !== " ") som.letra(i);
         }, T.letras + i * T.passoDasLetras),
       );
     }
@@ -71,9 +79,9 @@ export function Abertura({ onRevelar, onFim }: AberturaProps) {
         )}
       >
         <h1 className="font-heading text-[13vw] font-extrabold leading-none tracking-[0.08em] md:text-[9vw]" aria-label={TITULO}>
-          {TITULO.split("").map((c, i) =>
+          {letrasDoTitulo.map(({ c, realce }, i) =>
             i < letras ? (
-              <span key={i} className={cn("lsfc-letter", i >= 4 && "text-[#ff6a13]")}>
+              <span key={i} className={cn("lsfc-letter", realce && "text-[#ff6a13]")}>
                 {c === " " ? " " : c}
               </span>
             ) : (
@@ -89,7 +97,7 @@ export function Abertura({ onRevelar, onFim }: AberturaProps) {
             subtitulo ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0",
           )}
         >
-          Ápice360 · As nossas obras, ao vivo
+          {textoDoSubtitulo}
         </p>
       </div>
 

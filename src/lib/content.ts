@@ -19,7 +19,8 @@ export type PageKeyValue =
   | "CONTACTO"
   | "AREA_ARQUITETO"
   | "LP"
-  | "LSF";
+  | "LSF"
+  | "LSF_CONNECT";
 
 const DEFAULT_LOCALE: Locale = "PT";
 // PT is required on every entity (the source language auto-translation is
@@ -27,7 +28,7 @@ const DEFAULT_LOCALE: Locale = "PT";
 // unlike EN, which was the old fixed fallback back when only PT/EN existed.
 const FALLBACK_LOCALE: Locale = "PT";
 
-function pickTranslation<T extends { locale: Locale }>(
+export function pickTranslation<T extends { locale: Locale }>(
   translations: T[],
   locale: Locale = DEFAULT_LOCALE,
 ): T | undefined {

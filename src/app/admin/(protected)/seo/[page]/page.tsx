@@ -14,6 +14,7 @@ const VALID_PAGES = [
   "AREA_ARQUITETO",
   "LP",
   "LSF",
+  "LSF_CONNECT",
 ] as const;
 
 export default async function EditPageSeoPage({

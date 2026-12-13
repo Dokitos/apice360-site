@@ -64,6 +64,8 @@ type SectionData = {
   deleteAction: () => Promise<void>;
   createItemAction: FormAction;
   reorderItemsAction: (orderedIds: string[]) => Promise<void>;
+  /** Que campos esta secção usa no site, quando a página tem desenho próprio. */
+  help?: string | null;
 };
 
 type CtaOption = { key: string; label: string };
@@ -235,6 +237,12 @@ function SectionRow({
       </div>
       {isOpen ? (
         <div className="border-t border-outline-variant/20 p-6">
+          {section.help ? (
+            <p className="mb-6 flex items-start gap-2 rounded-lg bg-primary/5 p-4 text-sm text-on-surface">
+              <Icon name="help" className="mt-0.5 shrink-0 text-base text-primary" />
+              {section.help}
+            </p>
+          ) : null}
           <div className="grid grid-cols-1 gap-8 xl:grid-cols-2">
             <div ref={formContainerRef}>
               <PageSectionForm section={section} ctas={ctas} action={section.updateAction} />

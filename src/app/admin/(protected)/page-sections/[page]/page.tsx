@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { SectionsEditor } from "@/components/admin/SectionsEditor";
+import { SECTION_HELP } from "@/lib/known-page-sections";
 import {
   createPageSection,
   updatePageSection,
@@ -24,6 +25,7 @@ const VALID_PAGES = [
   "AREA_ARQUITETO",
   "LP",
   "LSF",
+  "LSF_CONNECT",
 ] as const;
 
 const PAGE_LABELS: Record<(typeof VALID_PAGES)[number], string> = {
@@ -36,6 +38,7 @@ const PAGE_LABELS: Record<(typeof VALID_PAGES)[number], string> = {
   AREA_ARQUITETO: "Área do Arquiteto",
   LP: "Landing Page (/lp)",
   LSF: "LSF (/lsf)",
+  LSF_CONNECT: "LSF Connect (/lsfconnect)",
 };
 
 export default async function PageSectionsEditorPage({
@@ -73,6 +76,7 @@ export default async function PageSectionsEditorPage({
     deleteAction: deletePageSection.bind(null, pageKey, s.id),
     createItemAction: createPageSectionItem.bind(null, pageKey, s.id),
     reorderItemsAction: reorderPageSectionItems.bind(null, pageKey, s.id),
+    help: SECTION_HELP[`${pageKey}:${s.key}`] ?? null,
     items: s.items.map((i) => ({
       ...i,
       updateAction: updatePageSectionItem.bind(null, pageKey, s.id, i.id),

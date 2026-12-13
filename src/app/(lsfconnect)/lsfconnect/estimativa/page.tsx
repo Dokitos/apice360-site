@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { getLpPriceTiers, getLpSimulatorFields, getPageSection, getSiteSettings } from "@/lib/content";
 import { getLocale } from "@/lib/locale";
+import { getLsfConnectConfig, getLsfConnectTextosTablet } from "@/lib/lsf-connect.server";
 import { LpSimulator } from "@/components/lp/LpSimulator";
 import { EventKiosk } from "@/components/lsf-connect/EventKiosk";
 
@@ -41,23 +42,33 @@ function whatsappNumberFrom(...candidates: (string | null | undefined)[]): strin
  */
 export default async function LsfConnectEstimativaPage() {
   const locale = await getLocale();
-  const [tiers, fields, simulator, settings] = await Promise.all([
+  const [tiers, fields, simulator, settings, config, textos] = await Promise.all([
     getLpPriceTiers(locale),
     getLpSimulatorFields(locale),
     getPageSection("LP", "simulator", locale),
     getSiteSettings(locale),
+    getLsfConnectConfig(),
+    getLsfConnectTextosTablet(locale),
   ]);
 
   if (tiers.length === 0) notFound();
 
   return (
-    <EventKiosk locale={locale}>
+    <EventKiosk
+      locale={locale}
+      textos={textos}
+      inatividadeSegundos={config.quiosqueInatividadeSegundos}
+      avisoSegundos={config.quiosqueAvisoSegundos}
+      mostrarIdiomas={config.quiosqueMostrarIdiomas}
+    >
       <LpSimulator
         kiosk
         sourcePage="/lsfconnect/estimativa"
         locale={locale}
-        heading={simulator?.heading ?? "Simule a sua estimativa em 1 minuto"}
-        subheading={simulator?.subheading}
+        // O título do formulário do tablet pode ser outro (LSF Connect → Tablet:
+        // formulário); vazio, fica o do simulador da landing page.
+        heading={textos.formularioTitulo ?? simulator?.heading ?? "Simule a sua estimativa em 1 minuto"}
+        subheading={textos.formularioSubtitulo ?? simulator?.subheading}
         tiers={tiers}
         fields={fields}
         whatsappNumber={whatsappNumberFrom(

@@ -16,7 +16,8 @@ type PageKeyValue =
   | "CONTACTO"
   | "AREA_ARQUITETO"
   | "LP"
-  | "LSF";
+  | "LSF"
+  | "LSF_CONNECT";
 
 const SEO_FIELDS = [{ key: "title" }, { key: "description" }];
 
